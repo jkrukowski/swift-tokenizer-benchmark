@@ -21,13 +21,13 @@ let package = Package(
             ]
         ),
         .executableTarget(
-            name: "GPT2Benchmarks",
+            name: "TokenizerBenchmarks",
             dependencies: [
                 "RustTokenizers",
                 .product(name: "Tokenizers", package: "swift-transformers"),
                 .product(name: "Benchmark", package: "benchmark"),
             ],
-            path: "Benchmarks/GPT2Benchmarks",
+            path: "Benchmarks/TokenizerBenchmarks",
             resources: [.copy("Fixtures")],
             plugins: [.plugin(name: "BenchmarkPlugin", package: "benchmark")]
         ),
