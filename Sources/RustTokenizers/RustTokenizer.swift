@@ -44,6 +44,7 @@ public final class RustTokenizer {
         }
         guard success else { throw Failure.decode }
         defer { tokenizer_rc_free_text(result) }
-        return String(decoding: UnsafeBufferPointer(start: result.data, count: result.count), as: UTF8.self)
+        return String(
+            decoding: UnsafeBufferPointer(start: result.data, count: result.count), as: UTF8.self)
     }
 }

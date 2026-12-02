@@ -20,23 +20,25 @@ private struct TokenizerFixture {
 
 private let englishWorkloads = [
     Workload(name: "short", text: "Hello, world!  Tokenizers can handle punctuation."),
-    Workload(name: "long", text: """
-        On Tuesday morning, Marta brought a notebook to the railway station. She had time
-        for coffee before the early train, so she checked the weather and wrote a few
-        lines about the previous evening. Two platforms were closed, and an announcement
-        sent everyone through a side entrance. By the time the train arrived, the rain
-        had stopped.
+    Workload(
+        name: "long",
+        text: """
+            On Tuesday morning, Marta brought a notebook to the railway station. She had time
+            for coffee before the early train, so she checked the weather and wrote a few
+            lines about the previous evening. Two platforms were closed, and an announcement
+            sent everyone through a side entrance. By the time the train arrived, the rain
+            had stopped.
 
-        Her notes included a reminder to call the laboratory and ask about the delayed
-        shipment. A teammate had sent directions to the meeting room, along with a map
-        and a list of equipment. She copied the address, saved the message, and put her
-        phone back in her bag. The station clock was running three minutes slow.
+            Her notes included a reminder to call the laboratory and ask about the delayed
+            shipment. A teammate had sent directions to the meeting room, along with a map
+            and a list of equipment. She copied the address, saved the message, and put her
+            phone back in her bag. The station clock was running three minutes slow.
 
-        Later, the team compared a few rows of the data. There were tabs between columns,
-        some lines had two spaces after punctuation, and the final record was incomplete.
-        They checked the timestamps and found a duplicate entry. The remaining records
-        were ready for the afternoon review.
-        """),
+            Later, the team compared a few rows of the data. There were tabs between columns,
+            some lines had two spaces after punctuation, and the final record was incomplete.
+            They checked the timestamps and found a duplicate entry. The remaining records
+            were ready for the afternoon review.
+            """),
 ]
 
 private let fixtures = [
@@ -45,23 +47,25 @@ private let fixtures = [
         greetingIDs: [15496, 11, 995, 0],
         workloads: [
             Workload(name: "short", text: "Hello, world!  Tokenizers can handle emoji 🧪."),
-            Workload(name: "long", text: """
-                On Tuesday morning, Marta brought a notebook to the railway station. She had time
-                for coffee before the 08:42 train, so she checked the weather and wrote a few lines
-                about the previous evening. Two platforms were closed, and an announcement sent
-                everyone through a side entrance. By the time the train arrived, the rain had stopped.
+            Workload(
+                name: "long",
+                text: """
+                    On Tuesday morning, Marta brought a notebook to the railway station. She had time
+                    for coffee before the 08:42 train, so she checked the weather and wrote a few lines
+                    about the previous evening. Two platforms were closed, and an announcement sent
+                    everyone through a side entrance. By the time the train arrived, the rain had stopped.
 
-                Her notes mixed English and Polish: „Zażółć gęślą jaźń”, then a reminder to call
-                Łukasz. A teammate had sent a short message in Japanese, 「次の駅で会いましょう」,
-                followed by a map pin 📍. She copied the café's name, saved the address, and put her
-                phone back in her bag. The station clock was running three minutes slow.
+                    Her notes mixed English and Polish: „Zażółć gęślą jaźń”, then a reminder to call
+                    Łukasz. A teammate had sent a short message in Japanese, 「次の駅で会いましょう」,
+                    followed by a map pin 📍. She copied the café's name, saved the address, and put her
+                    phone back in her bag. The station clock was running three minutes slow.
 
-                Later, the team compared a few rows of the data. There were tabs between columns,
-                some lines had two spaces after punctuation, and the final record read “café  ☕”.
-                They kept the original UTF-8 bytes so the fixture would exercise accents, quotes,
-                whitespace, and emoji. The remaining records covered regular prose, timestamps,
-                and an inline code sample: let total = items.reduce(0, +).
-                """),
+                    Later, the team compared a few rows of the data. There were tabs between columns,
+                    some lines had two spaces after punctuation, and the final record read “café  ☕”.
+                    They kept the original UTF-8 bytes so the fixture would exercise accents, quotes,
+                    whitespace, and emoji. The remaining records covered regular prose, timestamps,
+                    and an inline code sample: let total = items.reduce(0, +).
+                    """),
         ]
     ),
     TokenizerFixture(
@@ -89,7 +93,8 @@ let benchmarks: @Sendable () -> Void = {
 
     for fixture in fixtures {
         for workload in fixture.workloads {
-            Benchmark("\(fixture.name)/encode/\(workload.name)/swift-transformers") { benchmark, tokenizer in
+            Benchmark("\(fixture.name)/encode/\(workload.name)/swift-transformers") {
+                benchmark, tokenizer in
                 for _ in benchmark.scaledIterations {
                     blackHole(tokenizer.encode(text: workload.text, addSpecialTokens: false))
                 }
@@ -105,7 +110,8 @@ let benchmarks: @Sendable () -> Void = {
                 try await validatedTokenizers(fixture, workload: workload).rust
             }
 
-            Benchmark("\(fixture.name)/decode/\(workload.name)/swift-transformers") { benchmark, input in
+            Benchmark("\(fixture.name)/decode/\(workload.name)/swift-transformers") {
+                benchmark, input in
                 let (tokenizer, ids) = input
                 for _ in benchmark.scaledIterations {
                     blackHole(tokenizer.decode(tokens: ids, skipSpecialTokens: false))
@@ -131,10 +137,14 @@ let benchmarks: @Sendable () -> Void = {
 private func validatedTokenizers(_ fixture: TokenizerFixture, workload: Workload) async throws
     -> (swift: any Tokenizers.Tokenizer, rust: RustTokenizer, ids: [Int])
 {
-    guard let tokenizerJSON = Bundle.module.url(
-        forResource: "tokenizer", withExtension: "json", subdirectory: "Fixtures/\(fixture.name)"
-    ) else {
-        throw FixtureFailure(description: "The bundled tokenizer.json is missing for \(fixture.name)")
+    guard
+        let tokenizerJSON = Bundle.module.url(
+            forResource: "tokenizer", withExtension: "json",
+            subdirectory: "Fixtures/\(fixture.name)"
+        )
+    else {
+        throw FixtureFailure(
+            description: "The bundled tokenizer.json is missing for \(fixture.name)")
     }
 
     let swift = try await AutoTokenizer.from(modelFolder: tokenizerJSON.deletingLastPathComponent())
@@ -143,23 +153,27 @@ private func validatedTokenizers(_ fixture: TokenizerFixture, workload: Workload
     let swiftGreeting = swift.encode(text: "Hello, world!", addSpecialTokens: false)
     let rustGreeting = try rust.encode(text: "Hello, world!", addSpecialTokens: false)
     guard swiftGreeting == fixture.greetingIDs, rustGreeting == fixture.greetingIDs else {
-        throw FixtureFailure(description: "\(fixture.name) token IDs differ from the expected greeting IDs")
+        throw FixtureFailure(
+            description: "\(fixture.name) token IDs differ from the expected greeting IDs")
     }
 
     let ids = swift.encode(text: workload.text, addSpecialTokens: false)
     let rustIDs = try rust.encode(text: workload.text, addSpecialTokens: false)
     guard !ids.isEmpty, ids == rustIDs else {
-        let firstDifference = zip(ids, rustIDs).enumerated().first { $0.element.0 != $0.element.1 }?.offset
+        let firstDifference = zip(ids, rustIDs).enumerated().first { $0.element.0 != $0.element.1 }?
+            .offset
         let counts = "Swift: \(ids.count), Rust: \(rustIDs.count)"
-        throw FixtureFailure(description:
-            "\(fixture.name) ID mismatch for \(workload.name) (\(counts), first difference: \(String(describing: firstDifference)))"
+        throw FixtureFailure(
+            description:
+                "\(fixture.name) ID mismatch for \(workload.name) (\(counts), first difference: \(String(describing: firstDifference)))"
         )
     }
 
     let swiftText = swift.decode(tokens: ids, skipSpecialTokens: false)
     let rustText = try rust.decode(tokens: ids, skipSpecialTokens: false)
     guard swiftText.utf8.elementsEqual(rustText.utf8) else {
-        throw FixtureFailure(description: "\(fixture.name) decoded bytes differ for \(workload.name)")
+        throw FixtureFailure(
+            description: "\(fixture.name) decoded bytes differ for \(workload.name)")
     }
 
     return (swift, rust, ids)

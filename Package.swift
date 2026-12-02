@@ -9,7 +9,9 @@ let package = Package(
     platforms: [.macOS(.v26)],
     dependencies: [
         .package(url: "https://github.com/huggingface/swift-transformers.git", exact: "1.4.0"),
-        .package(url: "https://github.com/ordo-one/benchmark.git", exact: "1.39.1", traits: ["MallocInterposer"]),
+        .package(
+            url: "https://github.com/ordo-one/benchmark.git", exact: "1.39.1",
+            traits: ["MallocInterposer"]),
     ],
     targets: [
         .systemLibrary(name: "CRustTokenizers"),
