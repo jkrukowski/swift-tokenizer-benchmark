@@ -18,6 +18,27 @@ private struct TokenizerFixture {
     let workloads: [Workload]
 }
 
+private let englishWorkloads = [
+    Workload(name: "short", text: "Hello, world!  Tokenizers can handle punctuation."),
+    Workload(name: "long", text: """
+        On Tuesday morning, Marta brought a notebook to the railway station. She had time
+        for coffee before the early train, so she checked the weather and wrote a few
+        lines about the previous evening. Two platforms were closed, and an announcement
+        sent everyone through a side entrance. By the time the train arrived, the rain
+        had stopped.
+
+        Her notes included a reminder to call the laboratory and ask about the delayed
+        shipment. A teammate had sent directions to the meeting room, along with a map
+        and a list of equipment. She copied the address, saved the message, and put her
+        phone back in her bag. The station clock was running three minutes slow.
+
+        Later, the team compared a few rows of the data. There were tabs between columns,
+        some lines had two spaces after punctuation, and the final record was incomplete.
+        They checked the timestamps and found a duplicate entry. The remaining records
+        were ready for the afternoon review.
+        """),
+]
+
 private let fixtures = [
     TokenizerFixture(
         name: "gpt2",
@@ -46,26 +67,12 @@ private let fixtures = [
     TokenizerFixture(
         name: "bert",
         greetingIDs: [7592, 1010, 2088, 999],
-        workloads: [
-            Workload(name: "short", text: "Hello, world!  Tokenizers can handle punctuation."),
-            Workload(name: "long", text: """
-                On Tuesday morning, Marta brought a notebook to the railway station. She had time
-                for coffee before the early train, so she checked the weather and wrote a few
-                lines about the previous evening. Two platforms were closed, and an announcement
-                sent everyone through a side entrance. By the time the train arrived, the rain
-                had stopped.
-
-                Her notes included a reminder to call the laboratory and ask about the delayed
-                shipment. A teammate had sent directions to the meeting room, along with a map
-                and a list of equipment. She copied the address, saved the message, and put her
-                phone back in her bag. The station clock was running three minutes slow.
-
-                Later, the team compared a few rows of the data. There were tabs between columns,
-                some lines had two spaces after punctuation, and the final record was incomplete.
-                They checked the timestamps and found a duplicate entry. The remaining records
-                were ready for the afternoon review.
-                """),
-        ]
+        workloads: englishWorkloads
+    ),
+    TokenizerFixture(
+        name: "t5",
+        greetingIDs: [8774, 6, 296, 55],
+        workloads: englishWorkloads
     ),
 ]
 
