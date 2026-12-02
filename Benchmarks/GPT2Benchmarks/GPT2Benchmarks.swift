@@ -8,7 +8,7 @@ private struct Workload {
     let text: String
 }
 
-private struct ParityFailure: Error, CustomStringConvertible {
+private struct FixtureFailure: Error, CustomStringConvertible {
     let description: String
 }
 
@@ -34,76 +34,89 @@ let benchmarks: @Sendable () -> Void = {
             """),
     ]
 
-    // Resolve from the package location so the runner can launch from any working directory.
-    let fixture = URL(fileURLWithPath: #filePath)
-        .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
-        .appending(path: "Fixtures", directoryHint: .isDirectory)
-
-    var state: (swift: any Tokenizers.Tokenizer, rust: RustTokenizer, ids: [[Int]])?
-    Benchmark.setup = {
-        let swift = try await AutoTokenizer.from(modelFolder: fixture)
-        let rust = try RustTokenizer(tokenizerJSON: fixture.appending(path: "tokenizer.json"))
-        var inputs: [[Int]] = []
-        for workload in workloads {
-            let ids = swift.encode(text: workload.text, addSpecialTokens: false)
-            let rustIDs = try rust.encode(text: workload.text, addSpecialTokens: false)
-            guard !ids.isEmpty, ids == rustIDs else {
-                let firstDifference = zip(ids, rustIDs).enumerated().first { $0.element.0 != $0.element.1 }?.offset
-                throw ParityFailure(description:
-                    "GPT-2 ID mismatch for \(workload.name) (Swift: \(ids.count), Rust: \(rustIDs.count), first difference: \(String(describing: firstDifference)))"
-                )
-            }
-            let swiftText = swift.decode(tokens: ids, skipSpecialTokens: false)
-            let rustText = try rust.decode(tokens: ids, skipSpecialTokens: false)
-            guard swiftText.utf8.elementsEqual(rustText.utf8) else {
-                throw ParityFailure(description: "GPT-2 decoded bytes differ for \(workload.name)")
-            }
-            inputs.append(ids)
-        }
-        let expected = [15496, 11, 995, 0]
-        let swiftGreeting = swift.encode(text: "Hello, world!", addSpecialTokens: false)
-        let rustGreeting = try rust.encode(text: "Hello, world!", addSpecialTokens: false)
-        guard swiftGreeting == expected, rustGreeting == expected else {
-            throw ParityFailure(description: "GPT-2 token IDs differ from the expected greeting IDs")
-        }
-        state = (swift, rust, inputs)
-    }
-
     Benchmark.defaultConfiguration = .init(
-        metrics: [.wallClock],
+        metrics: [.wallClock, .mallocCountTotal, .mallocBytesCount],
         timeUnits: .nanoseconds,
+        units: [.mallocCountTotal: .count, .mallocBytesCount: .count],
         warmupIterations: 20,
         scalingFactor: .one,
         maxDuration: .seconds(2),
         maxIterations: 300_000
     )
 
-    for (index, workload) in workloads.enumerated() {
-        Benchmark("encode/\(workload.name)/swift-transformers") { benchmark in
-            let tokenizer = state!.swift
+    for workload in workloads {
+        Benchmark("encode/\(workload.name)/swift-transformers") { benchmark, tokenizer in
             for _ in benchmark.scaledIterations {
                 blackHole(tokenizer.encode(text: workload.text, addSpecialTokens: false))
             }
+        } setup: {
+            try await validatedTokenizers(for: workload).swift
         }
-        Benchmark("encode/\(workload.name)/rust-rc") { benchmark in
-            let tokenizer = state!.rust
+
+        Benchmark("encode/\(workload.name)/rust-rc") { benchmark, tokenizer in
             for _ in benchmark.scaledIterations {
                 blackHole(try tokenizer.encode(text: workload.text, addSpecialTokens: false))
             }
+        } setup: {
+            try await validatedTokenizers(for: workload).rust
         }
-        Benchmark("decode/\(workload.name)/swift-transformers") { benchmark in
-            let (tokenizer, _, ids) = state!
-            let tokens = ids[index]
+
+        Benchmark("decode/\(workload.name)/swift-transformers") { benchmark, input in
+            let (tokenizer, ids) = input
             for _ in benchmark.scaledIterations {
-                blackHole(tokenizer.decode(tokens: tokens, skipSpecialTokens: false))
+                blackHole(tokenizer.decode(tokens: ids, skipSpecialTokens: false))
             }
+        } setup: { () async throws -> (any Tokenizers.Tokenizer, [Int]) in
+            let fixture = try await validatedTokenizers(for: workload)
+            return (fixture.swift, fixture.ids)
         }
-        Benchmark("decode/\(workload.name)/rust-rc") { benchmark in
-            let (_, tokenizer, ids) = state!
-            let tokens = ids[index]
+
+        Benchmark("decode/\(workload.name)/rust-rc") { benchmark, input in
+            let (tokenizer, ids) = input
             for _ in benchmark.scaledIterations {
-                blackHole(try tokenizer.decode(tokens: tokens, skipSpecialTokens: false))
+                blackHole(try tokenizer.decode(tokens: ids, skipSpecialTokens: false))
             }
+        } setup: { () async throws -> (RustTokenizer, [Int]) in
+            let fixture = try await validatedTokenizers(for: workload)
+            return (fixture.rust, fixture.ids)
         }
     }
+}
+
+private func validatedTokenizers(for workload: Workload) async throws
+    -> (swift: any Tokenizers.Tokenizer, rust: RustTokenizer, ids: [Int])
+{
+    guard let tokenizerJSON = Bundle.module.url(
+        forResource: "tokenizer", withExtension: "json", subdirectory: "Fixtures"
+    ) else {
+        throw FixtureFailure(description: "The bundled GPT-2 tokenizer.json is missing")
+    }
+
+    let swift = try await AutoTokenizer.from(modelFolder: tokenizerJSON.deletingLastPathComponent())
+    let rust = try RustTokenizer(tokenizerJSON: tokenizerJSON)
+
+    let expected = [15496, 11, 995, 0]
+    let swiftGreeting = swift.encode(text: "Hello, world!", addSpecialTokens: false)
+    let rustGreeting = try rust.encode(text: "Hello, world!", addSpecialTokens: false)
+    guard swiftGreeting == expected, rustGreeting == expected else {
+        throw FixtureFailure(description: "GPT-2 token IDs differ from the expected greeting IDs")
+    }
+
+    let ids = swift.encode(text: workload.text, addSpecialTokens: false)
+    let rustIDs = try rust.encode(text: workload.text, addSpecialTokens: false)
+    guard !ids.isEmpty, ids == rustIDs else {
+        let firstDifference = zip(ids, rustIDs).enumerated().first { $0.element.0 != $0.element.1 }?.offset
+        let counts = "Swift: \(ids.count), Rust: \(rustIDs.count)"
+        throw FixtureFailure(description:
+            "GPT-2 ID mismatch for \(workload.name) (\(counts), first difference: \(String(describing: firstDifference)))"
+        )
+    }
+
+    let swiftText = swift.decode(tokens: ids, skipSpecialTokens: false)
+    let rustText = try rust.decode(tokens: ids, skipSpecialTokens: false)
+    guard swiftText.utf8.elementsEqual(rustText.utf8) else {
+        throw FixtureFailure(description: "GPT-2 decoded bytes differ for \(workload.name)")
+    }
+
+    return (swift, rust, ids)
 }

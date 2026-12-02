@@ -9,7 +9,7 @@ let package = Package(
     platforms: [.macOS(.v26)],
     dependencies: [
         .package(url: "https://github.com/huggingface/swift-transformers.git", exact: "1.4.0"),
-        .package(url: "https://github.com/ordo-one/benchmark.git", exact: "1.39.1", traits: []),
+        .package(url: "https://github.com/ordo-one/benchmark.git", exact: "1.39.1", traits: ["MallocInterposer"]),
     ],
     targets: [
         .systemLibrary(name: "CRustTokenizers"),
@@ -28,6 +28,7 @@ let package = Package(
                 .product(name: "Benchmark", package: "benchmark"),
             ],
             path: "Benchmarks/GPT2Benchmarks",
+            resources: [.copy("Fixtures")],
             plugins: [.plugin(name: "BenchmarkPlugin", package: "benchmark")]
         ),
     ]

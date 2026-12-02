@@ -1,4 +1,4 @@
 .build/
 .swiftpm/
 Rust/target/
-Fixtures/.cache/
+Benchmarks/GPT2Benchmarks/Fixtures/.cache/

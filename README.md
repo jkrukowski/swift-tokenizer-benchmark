@@ -13,23 +13,39 @@ cargo build --manifest-path Rust/Cargo.toml --release --locked --target-dir Rust
 swift package --only-use-versions-from-resolved-file benchmark --target GPT2Benchmarks --no-progress
 ```
 
-The first build fetches the locked dependencies. The tokenizer fixture ships with the package. The Benchmark command plugin builds the executable in release mode. Add `--filter '^encode/'` to run only the encode cases.
+The first build fetches the locked dependencies. SwiftPM copies the GPT-2 JSON files together into the benchmark target’s resource bundle. The Benchmark command plugin builds the executable in release mode. Add `--filter '^encode/'` to run only the encode cases. To collect latency and allocation statistics in separate runs, append the appropriate options to the benchmark command.
+
+- Latency only uses `--metric wallClock`.
+- Allocation metrics only use `--metric mallocCountTotal --metric mallocBytesCount`.
 
 ## What is measured
 
-Each sample is a single synchronous Swift call using a warmed tokenizer and fixed text or token IDs. The short case is a 48-byte sentence with emoji and consecutive spaces. The long case is 1,077 bytes of English, Polish, Japanese, and emoji. Each library uses its default caching behavior. Benchmark setup loads both tokenizers, checks a known GPT-2 token ID vector, requires identical token IDs and decoded UTF-8 bytes for each timed input, and prepares the shared decode IDs.
+Each sample is a single synchronous Swift call using a warmed tokenizer and fixed text or token IDs. The short case is a 48-byte sentence with emoji and consecutive spaces. The long case is 1,077 bytes of English, Polish, Japanese, and emoji. Each library uses its default caching behavior. Each case’s typed `setup:` closure checks the known GPT-2 greeting IDs and verifies that both implementations produce identical IDs and decoded UTF-8 bytes for its input. Benchmark passes the selected tokenizer to the measured closure and supplies the shared token IDs for decode. [Benchmark setup documentation](https://github.com/ordo-one/benchmark/blob/1.39.1/Sources/Benchmark/Documentation.docc/WritingBenchmarks.md#customize-startupteardown-code-for-benchmarks)
 
 Both encode APIs return `[Int]` with special-token insertion disabled. Both decode APIs accept the same `[Int]` and return a Swift `String` with special-token filtering disabled. The Rust path includes the C ABI call, token ID conversion, and the cost of copying Rust-owned results into Swift values. The wrapper canonicalizes the legacy GPT-2 JSON once on load and uses the RC’s `encode_into` and `decode` for inference. Parsing, canonicalization, disk access, and parity checks occur before measurement.
 
+The allocation metrics report allocator calls and gross allocated bytes during each measured operation, including transient Swift and Rust allocations. The default run collects latency and allocations together. [Benchmark metric definitions](https://github.com/ordo-one/benchmark/blob/1.39.1/Sources/Benchmark/BenchmarkMetric.swift)
+
 ## Results
 
-Two runs completed on an M1 MacBook Air with macOS 27.3, Apple Swift 6.4.2, and Rust 1.98.1. Both runs passed parity for all cases. The table shows median wall-clock latency per Swift call from the second run.
+All eight cases passed parity on an M1 MacBook Air with macOS 27.3, Apple Swift 6.4.2, and Rust 1.98.1. The tables show p50 per Swift call from separate release runs. The latency run used the same build with allocation counting disabled.
+
+### Latency
 
 | Operation | Input | swift-transformers (µs) | Rust wrapper (µs) | Latency ratio |
 |---|---|---:|---:|---:|
-| Encode | Short | 28.511 | 0.459 | 62.1× |
-| Encode | Long | 599.039 | 2.293 | 261.2× |
-| Decode | Short | 4.083 | 0.333 | 12.3× |
-| Decode | Long | 81.855 | 2.793 | 29.3× |
+| Encode | Short | 33.759 | 0.542 | 62.3× |
+| Encode | Long | 694.783 | 2.625 | 264.7× |
+| Decode | Short | 4.919 | 0.459 | 10.7× |
+| Decode | Long | 84.095 | 2.875 | 29.3× |
 
-See [BenchmarkResults.txt](BenchmarkResults.txt) for the full percentile tables and sample counts from both runs.
+### Allocation activity
+
+| Operation | Input | Swift allocations | Rust wrapper allocations | Swift bytes | Rust wrapper bytes |
+|---|---|---:|---:|---:|---:|
+| Encode | Short | 146 | 4 | 12,519 | 344 |
+| Encode | Long | 2,777 | 4 | 208,895 | 6,716 |
+| Decode | Short | 15 | 4 | 1,760 | 288 |
+| Decode | Long | 24 | 4 | 28,693 | 4,533 |
+
+See [BenchmarkResults.txt](BenchmarkResults.txt) for the full percentile tables and sample counts.
