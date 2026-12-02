@@ -1,4 +1,4 @@
-# GPT-2, BERT, and T5 tokenizer benchmarks in Swift
+# Swift vs. Rust Tokenizer Benchmarks
 
 The suite covers GPT-2 byte-level BPE, BERT base uncased WordPiece, and T5-small SentencePiece Unigram. Each model has its own bundled tokenizer JSON files and model configuration. [GPT-2 fixture revision](https://huggingface.co/openai-community/gpt2/tree/607a30d783dfa663caf39e06633721c8d4cfcd7e) · [BERT fixture revision](https://huggingface.co/google-bert/bert-base-uncased/tree/86b5e0934494bd15c9632b12f734a8a67f723594) · [T5-small fixture revision](https://huggingface.co/google-t5/t5-small/tree/df1b051c49625cf57a3d0d8d3863ed4d13564fe4)
 
