@@ -1,0 +1,5 @@
+module CRustTokenizers [system] {
+    header "include/tokenizers_rc.h"
+    link "swift_tokenizers_rc"
+    export *
+}
