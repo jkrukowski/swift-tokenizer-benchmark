@@ -1,6 +1,6 @@
 # Swift vs. Rust Tokenizer Benchmarks
 
-Compares swift-transformers 1.4.0 with a Swift wrapper over Hugging Face Tokenizers v1.0.0-rc.5 using ordo-one/benchmark 1.39.1. The bundled tokenizers are GPT-2 (byte-level BPE), BERT base uncased (WordPiece), and T5-small (Unigram).
+Compares swift-transformers 1.4.0 with a Swift wrapper over Hugging Face Tokenizers v1.0.0-rc.5 using ordo-one/benchmark 1.39.1. The bundled tokenizers are GPT-2 (byte-level BPE), BERT base uncased (WordPiece), and T5-small (Unigram). [swift-transformers](https://github.com/huggingface/swift-transformers) · [Hugging Face Tokenizers](https://github.com/huggingface/tokenizers)
 
 ## Run on macOS
 
