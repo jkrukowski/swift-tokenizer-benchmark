@@ -1,34 +1,22 @@
 # Swift vs. Rust Tokenizer Benchmarks
 
-The suite covers GPT-2 byte-level BPE, BERT base uncased WordPiece, and T5-small SentencePiece Unigram. Each model has its own bundled tokenizer JSON files and model configuration. [GPT-2 fixture revision](https://huggingface.co/openai-community/gpt2/tree/607a30d783dfa663caf39e06633721c8d4cfcd7e) · [BERT fixture revision](https://huggingface.co/google-bert/bert-base-uncased/tree/86b5e0934494bd15c9632b12f734a8a67f723594) · [T5-small fixture revision](https://huggingface.co/google-t5/t5-small/tree/df1b051c49625cf57a3d0d8d3863ed4d13564fe4)
-
-The package compares **swift-transformers 1.4.0** with **Hugging Face Tokenizers v1.0.0-rc.5** through the `RustTokenizer` Swift wrapper. It pins ordo-one/benchmark **1.39.1** and includes both dependency lockfiles. [swift-transformers](https://github.com/huggingface/swift-transformers/tree/1.4.0) · [Tokenizers RC](https://github.com/huggingface/tokenizers/releases/tag/v1.0.0-rc.5) · [Benchmark](https://github.com/ordo-one/benchmark/tree/1.39.1)
+Compares swift-transformers 1.4.0 with a Swift wrapper over Hugging Face Tokenizers v1.0.0-rc.5 using ordo-one/benchmark 1.39.1. The bundled tokenizers are GPT-2 (byte-level BPE), BERT base uncased (WordPiece), and T5-small (Unigram).
 
 ## Run on macOS
 
-The package targets macOS 26 or later. Use Swift 6.3 or later and a current Rust toolchain for the same architecture as Swift. Run these commands from the package directory.
+Requires macOS 26+, Swift 6.3+, and Rust for the same architecture as Swift.
 
 ```sh
 cargo build --manifest-path Rust/Cargo.toml --release --locked --target-dir Rust/target
 swift package --only-use-versions-from-resolved-file benchmark --target TokenizerBenchmarks --no-progress
 ```
 
-The first build fetches the locked dependencies. SwiftPM copies each model’s JSON files into its own folder in the benchmark target’s resource bundle. The Benchmark command plugin builds the executable in release mode. Use `--filter '^gpt2/'`, `--filter '^bert/'`, or `--filter '^t5/'` to run a single model. To collect latency and allocation statistics in separate runs, append the appropriate options to the benchmark command.
-
-- Latency only uses `--metric wallClock`.
-- Allocation metrics only use `--metric mallocCountTotal --metric mallocBytesCount`.
-
-## What is measured
-
-Each sample is a single synchronous Swift call using a warmed tokenizer and fixed text or token IDs. GPT-2 uses the original 48-byte and 1,077-byte inputs with multilingual text and emoji. BERT and T5 share the same 49-byte and 925-byte English inputs. Compare the backends within each model using its shared input. Each library uses its default caching behavior. Each case’s typed `setup:` closure checks the model’s known greeting IDs and verifies that both implementations produce identical IDs and decoded UTF-8 bytes for its input. Benchmark passes the selected tokenizer to the measured closure and supplies the shared token IDs for decode. [Benchmark setup documentation](https://github.com/ordo-one/benchmark/blob/1.39.1/Sources/Benchmark/Documentation.docc/WritingBenchmarks.md#customize-startupteardown-code-for-benchmarks)
-
-Both encode APIs return `[Int]` with special-token insertion disabled. Both decode APIs accept the same `[Int]` and return a Swift `String` with special-token filtering disabled. The Rust path includes the C ABI call, token ID conversion, and the cost of copying Rust-owned results into Swift values. The wrapper canonicalizes the fixture JSON once on load and uses the RC’s `encode_into` and `decode` for inference. Parsing, canonicalization, disk access, and parity checks occur before measurement.
-
-The allocation metrics report allocator calls and gross allocated bytes during each measured operation, including transient Swift and Rust allocations. The default run collects latency and allocations together. [Benchmark metric definitions](https://github.com/ordo-one/benchmark/blob/1.39.1/Sources/Benchmark/BenchmarkMetric.swift)
+- Select a model with `--filter '^gpt2/'`, `--filter '^bert/'`, or `--filter '^t5/'`.
+- Measure latency with `--metric wallClock` or allocations with `--metric mallocCountTotal --metric mallocBytesCount`.
 
 ## Results
 
-All 24 cases passed parity on an M1 MacBook Air with macOS 27.3, Apple Swift 6.4.2, and Rust 1.100.1. The tables show p50 per Swift call from separate release runs. The latency run used the same build with allocation counting disabled.
+Median per call on an M1 MacBook Air with macOS 27.3, Swift 6.4.2, and Rust 1.100.1. All 24 cases matched token IDs and decoded bytes. Release runs measured latency and allocations separately after warmup. Rust measurements include the Swift bridge and data conversion. Allocation tables show gross bytes allocated per call.
 
 ### GPT-2
 
